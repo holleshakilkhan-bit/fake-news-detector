@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fake News Detector — Signal Check Demo | ShakilKhan11265</title>
+<meta name="description" content="Demo tool that checks news text for common misinformation risk signals. Rule-based demo, not a trained AI model. By Shakil Khan (ShakilKhan11265).">
+<style>
+  :root{--bg:#07110d;--card:#0d1f18;--emerald:#10b981;--gold:#d4af37;--text:#f4f7f5;--muted:#9db8ab;--red:#ef4444;--amber:#f59e0b}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#0f3527,var(--bg));color:var(--text);min-height:100vh;padding:24px 16px}
+  .wrap{max-width:820px;margin:0 auto}
+  header{text-align:center;margin:24px 0 8px}
+  h1{font-size:clamp(28px,5vw,42px);letter-spacing:.5px}
+  h1 span{color:var(--emerald)}
+  .sub{color:var(--muted);margin-top:8px}
+  .badge{display:inline-block;margin-top:14px;padding:6px 14px;border:1px solid var(--gold);color:var(--gold);border-radius:999px;font-size:13px;font-weight:600}
+  .card{background:rgba(13,31,24,.85);border:1px solid rgba(16,185,129,.35);border-radius:18px;padding:22px;margin-top:22px;backdrop-filter:blur(8px)}
+  textarea{width:100%;min-height:150px;background:#08150f;color:var(--text);border:1px solid rgba(16,185,129,.4);border-radius:12px;padding:14px;font-size:16px;resize:vertical}
+  textarea:focus{outline:2px solid var(--emerald)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{cursor:pointer;border:0;border-radius:12px;padding:13px 22px;font-size:16px;font-weight:700}
+  .primary{background:linear-gradient(135deg,var(--emerald),#047857);color:#fff;flex:1;min-width:180px}
+  .ghost{background:transparent;color:var(--muted);border:1px solid rgba(157,184,171,.5)}
+  .examples{margin-top:14px;color:var(--muted);font-size:14px}
+  .examples button{padding:7px 12px;font-size:13px;margin:6px 6px 0 0}
+  #result{display:none}
+  .scorebar{height:18px;background:#08150f;border-radius:999px;overflow:hidden;margin:14px 0 6px}
+  .scorefill{height:100%;width:0;transition:width .6s ease;border-radius:999px}
+  .verdict{font-size:22px;font-weight:800}
+  ul.signals{list-style:none;margin-top:14px;display:grid;gap:10px}
+  ul.signals li{background:#08150f;border-left:4px solid var(--amber);border-radius:8px;padding:11px 14px;font-size:15px}
+  ul.signals li.ok{border-left-color:var(--emerald)}
+  ul.signals li.bad{border-left-color:var(--red)}
+  .note{color:var(--muted);font-size:14px;line-height:1.6;margin-top:16px}
+  footer{text-align:center;color:var(--muted);font-size:14px;margin:30px 0 10px;line-height:1.8}
+  footer a{color:var(--emerald);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📰 Fake News <span>Detector</span></h1>
+    <p class="sub">Paste a headline or article — check it for common misinformation risk signals.</p>
+    <span class="badge">⚠️ DEMO — rule-based signal check, NOT a trained AI model</span>
+  </header>
+
+  <div class="card">
+    <textarea id="input" placeholder="Paste news headline or article text here… (English / বাংলা দুটোই চলবে)"></textarea>
+    <div class="row">
+      <button class="primary" onclick="check()">🔍 Check Signals</button>
+      <button class="ghost" onclick="clearAll()">Clear</button>
+    </div>
+    <div class="examples">Try an example:
+      <button class="ghost" onclick="loadExample(0)">Sensational post</button>
+      <button class="ghost" onclick="loadExample(1)">Normal news report</button>
+    </div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="verdict" id="verdict"></div>
+    <div class="scorebar"><div class="scorefill" id="scorefill"></div></div>
+    <p class="note" id="scoretext"></p>
+    <ul class="signals" id="signals"></ul>
+    <p class="note"><strong>Remember:</strong> these are only surface signals. Calm, professional-looking text can still be false, and real news can have strong headlines. This demo cannot prove truth — always verify with trusted sources and fact-checkers before sharing. The real AI version (BERT fine-tuning) is in <code>train_bert.py</code> in this project.</p>
+  </div>
+
+  <footer>
+    Built by <strong>Shakil Khan (ShakilKhan11265)</strong> · AI Developer | SaaS Builder · Jessore, Bangladesh<br>
+    <a href="https://shakilkhan11265.netlify.app/">Portfolio</a> ·
+    <a href="https://smartlekha-ai.vercel.app">SmartLekha AI</a> ·
+    <a href="https://github.com/holleshakilkhan-bit">GitHub</a> ·
+    <a href="https://wa.me/8801748444840">WhatsApp</a>
+  </footer>
+</div>
+
+<script>
+const EXAMPLES = [
+  "SHOCKING!!! You won't believe what they are HIDING from you!!! Share this before it gets DELETED!!! 100% guaranteed miracle cure doctors don't want you to know!!!",
+  "The weather office said rainfall is expected in Jessore district tomorrow, according to an official forecast issued on Tuesday. Officials advised farmers to take precautions."
+];
+
+const SENSATIONAL = ["shocking","unbelievable","you won't believe","miracle","secret","hidden truth",
+  "they don't want you to know","share before","deleted","guaranteed","100%","exposed","bombshell",
+  "চাঞ্চল্যকর","অবিশ্বাস্য","গোপন","শেয়ার করুন","মুছে ফেলার আগে","অলৌকিক"];
+const EMOTIONAL = ["outrage","furious","terrifying","horrifying","disgusting","evil","stupid","traitor",
+  "ভয়ংকর","ক্ষোভ","ঘৃণা","বিশ্বাসঘাতক"];
+const SOURCE_WORDS = ["according to","said","reported","official","officials","confirmed","statement",
+  "reuters","associated press","bbc","prothom alo","অনুসারে","জানিয়েছেন","কর্মকর্তা","বিবৃতি","নিশ্চিত"];
+const CLICKBAIT = ["what happened next","will shock you","this one trick","number 7","gone wrong",
+  "এরপর যা ঘটল","দেখুন ভিডিওতে"];
+
+function loadExample(i){ document.getElementById('input').value = EXAMPLES[i]; check(); }
+function clearAll(){
+  document.getElementById('input').value = '';
+  document.getElementById('result').style.display = 'none';
+}
+
+function check(){
+  const raw = document.getElementById('input').value.trim();
+  const result = document.getElementById('result');
+  if(!raw){ alert('Please paste some text first.'); return; }
+  const text = raw.toLowerCase();
+  const signals = [];
+  let score = 0; // risk points, capped at 100
+
+  const hit = (list) => list.filter(w => text.includes(w));
+
+  const sensational = hit(SENSATIONAL);
+  if(sensational.length){
+    score += Math.min(30, sensational.length * 10);
+    signals.push(['bad', `🚨 Sensational / secret-claim language found: “${sensational.join('”, “')}” — common in viral misinformation.`]);
+  }
+
+  const emotional = hit(EMOTIONAL);
+  if(emotional.length){
+    score += Math.min(15, emotional.length * 6);
+    signals.push(['bad', `😡 Strong emotional language: “${emotional.join('”, “')}” — designed to make you react before thinking.`]);
+  }
+
+  const clickbait = hit(CLICKBAIT);
+  if(clickbait.length){
+    score += 12;
+    signals.push(['bad', `🎣 Clickbait phrasing: “${clickbait.join('”, “')}”.`]);
+  }
+
+  const letters = raw.replace(/[^A-Za-z]/g,'');
+  const caps = raw.replace(/[^A-Z]/g,'').length;
+  if(letters.length > 20 && caps / letters.length > 0.3){
+    score += 15;
+    signals.push(['bad', `🔠 ${Math.round(caps/letters.length*100)}% ALL-CAPS text — shouting style, rare in professional reporting.`]);
+  }
+
+  const bangs = (raw.match(/!/g) || []).length;
+  if(bangs >= 3){
+    score += Math.min(15, bangs * 3);
+    signals.push(['bad', `❗ Excessive exclamation marks (${bangs}) — urgency pressure tactic.`]);
+  }
+
+  const sources = hit(SOURCE_WORDS);
+  if(sources.length){
+    signals.push(['ok', `✅ Attribution language present (“${sources[0]}”) — claims are tied to a source you can check.`]);
+  } else if(raw.length > 120){
+    score += 15;
+    signals.push(['bad', `❓ No source attribution found (no “according to…”, official, or named outlet) in a longer text.`]);
+  }
+
+  if(/https?:\/\//.test(raw)){
+    signals.push(['ok', `🔗 Contains a link — open it and check whether it really supports the claim.`]);
+  }
+
+  if(raw.length < 60){
+    signals.push(['', `ℹ️ Very short text — too little context to judge. Find the original full report.`]);
+  }
+
+  if(!signals.some(s => s[0] === 'bad')){
+    signals.push(['ok', `✅ No common risk signals detected in the wording. That does NOT prove it is true — still verify the source.`]);
+  }
+
+  score = Math.min(100, score);
+  let verdict, color;
+  if(score >= 50){ verdict = '🔴 High risk signals — verify before believing or sharing'; color = 'var(--red)'; }
+  else if(score >= 25){ verdict = '🟠 Some risk signals — check the source carefully'; color = 'var(--amber)'; }
+  else { verdict = '🟢 Few risk signals in wording — still verify the source'; color = 'var(--emerald)'; }
+
+  document.getElementById('verdict').textContent = verdict;
+  const fill = document.getElementById('scorefill');
+  fill.style.width = score + '%';
+  fill.style.background = color;
+  document.getElementById('scoretext').textContent =
+    `Signal risk score: ${score}/100 (heuristic demo score — not a probability that the news is fake).`;
+  document.getElementById('signals').innerHTML =
+    signals.map(s => `<li class="${s[0]}">${s[1]}</li>`).join('');
+  result.style.display = 'block';
+  result.scrollIntoView({behavior:'smooth'});
+}
+</script>
+</body>
+</html>
