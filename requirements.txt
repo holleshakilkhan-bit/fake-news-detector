@@ -1,0 +1,9 @@
+# Fake News Detector (BERT) — Python dependencies
+# Install: pip install -r requirements.txt
+# A GPU is strongly recommended for training; CPU works but is very slow.
+torch>=2.0
+transformers>=4.40
+datasets>=2.19
+pandas>=2.0
+scikit-learn>=1.4
+accelerate>=0.29
